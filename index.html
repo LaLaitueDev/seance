@@ -70,7 +70,7 @@ const etapes = [{ nom:"Échauffement", consigne:"Marche sur place et grands cerc
 for (let t = 1; t <= 2; t++) CIRCUIT.forEach((e, i) => {
   etapes.push({ ...e, tour:t });
   const dernier = t === 2 && i === CIRCUIT.length - 1;
-  if (!dernier) etapes.push({ nom:"Repos", consigne:"Respire. Prochain : " + (i < CIRCUIT.length - 1 ? CIRCUIT[i + 1].nom : CIRCUIT[0].nom + " (tour 2)"), duree:REPOS, type:"repos", tour:t, anim:(i < CIRCUIT.length - 1 ? CIRCUIT[i + 1] : CIRCUIT[0]).anim });
+  if (!dernier) etapes.push({ nom:"Repos", consigne:"Respire. Prochain : " + (i < CIRCUIT.length - 1 ? CIRCUIT[i + 1].nom : CIRCUIT[0].nom + " (tour 2)"), duree:REPOS, type:"repos", tour:t, anim:"repos" });
 });
 etapes.push({ nom:"Étirements", consigne:"Cuisses, mollets, épaules. Doucement, sans à-coups.", duree:60, type:"etirement", anim:"etirement" });
 
@@ -90,6 +90,8 @@ const ANIMS = {
                       B:D({ tete:[36,99], cou:[48,103], hanche:[88,109], k1:[110,128], f1:[132,116], e1:[50,128], h1:[70,128] }) },
   genoux: { ms:1300, A:{ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[121,84], f1:[118,106], k2:[100,108], f2:[100,130], e1:[92,64], h1:[88,82], e2:[110,62], h2:[122,54] },
                      B:{ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[100,108], f1:[100,130], k2:[121,84], f2:[118,106], e1:[110,62], h1:[122,54], e2:[92,64], h2:[88,82] } },
+  repos: { ms:3500, A:D({ tete:[87,79], cou:[90,92], hanche:[96,128], k1:[116,108], f1:[128,130], e1:[82,111], h1:[76,129] }),
+                    B:D({ tete:[87,76], cou:[90,89], hanche:[96,128], k1:[116,108], f1:[128,130], e1:[82,110], h1:[76,129] }) },
   etirement: { ms:5000, A:D({ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[100,108], f1:[100,130], e1:[106,29], h1:[110,11] }),
                         B:D({ tete:[126,96], cou:[116,88], hanche:[94,86], k1:[98,108], f1:[100,130], e1:[114,108], h1:[108,126] }) },
 };
@@ -108,7 +110,7 @@ function dessiner(t) {
   svg.innerHTML = '<line x1="15" y1="134" x2="185" y2="134" stroke="#39414b" stroke-width="3"/>' + (DECORS[a.decor] || "")
     + L("hanche","k2",.4) + L("k2","f2",.4) + L("cou","e2",.4) + L("e2","h2",.4)
     + L("cou","hanche",1) + L("hanche","k1",1) + L("k1","f1",1) + L("cou","e1",1) + L("e1","h1",1)
-    + `<circle cx="${p.tete[0]}" cy="${p.tete[1]}" r="9" fill="var(--accent)"/>`;
+    + `<circle cx="${p.tete[0]}" cy="${p.tete[1]}" r="9" fill="${animCourante === "repos" ? "var(--repos)" : "var(--accent)"}"/>`;
 }
 (function boucle(t) { dessiner(t); requestAnimationFrame(boucle); })(0);
 animCourante = "echauffement";
