@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Séance</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --fond:#14171c; --carte:#1f242b; --texte:#f2f4f6; --gris:#9aa3ad; --accent:#7ed957; --repos:#4da3ff; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--texte);
+         min-height:100vh; display:flex; flex-direction:column; padding:20px 18px 28px; }
+  header { display:flex; justify-content:space-between; align-items:center; color:var(--gris); font-size:14px; }
+  .barre { height:6px; background:var(--carte); border-radius:3px; margin:10px 0 18px; overflow:hidden; }
+  .barre div { height:100%; width:0; background:var(--accent); transition:width .4s; }
+  main { flex:1; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; }
+  .etiquette { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--gris); }
+  h1 { font-size:28px; line-height:1.2; }
+  .consigne { color:var(--gris); font-size:16px; line-height:1.45; max-width:340px; }
+  .anneau { position:relative; width:230px; height:230px; margin:6px 0; }
+  .anneau svg { transform:rotate(-90deg); }
+  .anneau circle { fill:none; stroke-width:14; }
+  .anneau .fond { stroke:var(--carte); }
+  .anneau .prog { stroke:var(--accent); stroke-linecap:round; transition:stroke-dashoffset .25s linear, stroke .3s; }
+  .valeur { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .valeur b { font-size:64px; font-variant-numeric:tabular-nums; }
+  .valeur span { color:var(--gris); font-size:15px; }
+  .suivant { color:var(--gris); font-size:14px; }
+  .boutons { display:flex; gap:12px; width:100%; max-width:380px; margin-top:auto; }
+  button { flex:1; border:0; border-radius:14px; padding:16px; font-size:17px; font-weight:600; cursor:pointer; }
+  .principal { background:var(--accent); color:#14171c; }
+  .second { background:var(--carte); color:var(--texte); }
+  .repos .prog { stroke:var(--repos); }
+</style>
+</head>
+<body>
+<header><span id="tour"></span><span id="compteur"></span></header>
+<div class="barre"><div id="barre"></div></div>
+<main id="ecran">
+  <div class="etiquette" id="etiquette">Prêt ?</div>
+  <h1 id="titre">Séance du soir · 10 min</h1>
+  <p class="consigne" id="consigne">Échauffement, 2 tours de 5 exercices, puis étirements. Le chrono enchaîne tout seul.</p>
+  <div class="anneau" id="anneau">
+    <svg width="230" height="230"><circle class="fond" cx="115" cy="115" r="100"/><circle class="prog" id="prog" cx="115" cy="115" r="100"/></svg>
+    <div class="valeur"><b id="valeur">💪</b><span id="unite"></span></div>
+  </div>
+  <p class="suivant" id="suivant"></p>
+  <div class="boutons">
+    <button class="second" id="b2" hidden>Pause</button>
+    <button class="principal" id="b1">Commencer</button>
+  </div>
+</main>
+<script>
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+// Niveau de progression : +2 répétitions (ou +5 s) par niveau, passé par le bot dans l'adresse (?niveau=N)
+const niveau = Math.max(0, parseInt(new URLSearchParams(location.search).get("niveau") || "0", 10) || 0);
+const rep = n => n + 2 * niveau, sec = n => n + 5 * niveau;
+const REPOS = 30;
+const CIRCUIT = [
+  { nom:"Chaise : s'asseoir et se relever", consigne:"Sans les mains, dos droit. Descends lentement, remonte en poussant sur les talons.", reps:rep(10) },
+  { nom:"Pompes contre le mur", consigne:"Mains à hauteur d'épaules, corps bien droit. Le nez vient près du mur.", reps:rep(10) },
+  { nom:"Pont fessier", consigne:"Sur le dos, pieds au sol. Monte le bassin, serre les fessiers 1 s, redescends.", reps:rep(12) },
+  { nom:"Gainage sur les genoux", consigne:"Avant-bras au sol, dos plat, ventre serré. Respire normalement.", duree:sec(20) },
+  { nom:"Montées de genoux lentes", consigne:"Sur place, genou à hauteur de hanche, sans sauter. Bras qui accompagnent.", duree:sec(30) },
+];
+const etapes = [{ nom:"Échauffement", consigne:"Marche sur place et grands cercles de bras.", duree:60, type:"echauffement" }];
+for (let t = 1; t <= 2; t++) CIRCUIT.forEach((e, i) => {
+  etapes.push({ ...e, tour:t });
+  const dernier = t === 2 && i === CIRCUIT.length - 1;
+  if (!dernier) etapes.push({ nom:"Repos", consigne:"Respire. Prochain : " + (i < CIRCUIT.length - 1 ? CIRCUIT[i + 1].nom : CIRCUIT[0].nom + " (tour 2)"), duree:REPOS, type:"repos", tour:t });
+});
+etapes.push({ nom:"Étirements", consigne:"Cuisses, mollets, épaules. Doucement, sans à-coups.", duree:60, type:"etirement" });
+
+const $ = id => document.getElementById(id);
+const R = 2 * Math.PI * 100; $("prog").style.strokeDasharray = R; $("prog").style.strokeDashoffset = 0;
+let i = -1, restant = 0, total = 0, minuterie = null, enPause = false, debut = null, passes = 0;
+
+let audio;
+function bip(freq = 880, ms = 180) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
+    g.gain.setValueAtTime(0.25, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + ms / 1000);
+    o.start(); o.stop(audio.currentTime + ms / 1000);
+  } catch (e) {}
+}
+function vibre(type = "success") { try { tg && tg.HapticFeedback.notificationOccurred(type); } catch (e) { navigator.vibrate && navigator.vibrate(200); } }
+
+function afficher() {
+  const e = etapes[i];
+  $("barre").style.width = (100 * i / etapes.length) + "%";
+  $("tour").textContent = e.tour ? "Tour " + e.tour + " / 2" : "";
+  $("compteur").textContent = (i + 1) + " / " + etapes.length;
+  $("etiquette").textContent = e.type === "repos" ? "Repos" : e.type === "echauffement" ? "Échauffement" : e.type === "etirement" ? "Retour au calme" : "Exercice";
+  $("titre").textContent = e.nom; $("consigne").textContent = e.consigne;
+  const suiv = etapes[i + 1]; $("suivant").textContent = suiv ? "Ensuite : " + suiv.nom : "Dernière étape";
+  $("anneau").classList.toggle("repos", e.type === "repos");
+  $("b2").hidden = false;
+  if (e.duree) {
+    total = restant = e.duree; $("unite").textContent = "secondes"; $("b1").textContent = "Passer"; $("b2").textContent = "Pause";
+    majChrono(); clearInterval(minuterie); minuterie = setInterval(tic, 1000);
+  } else {
+    clearInterval(minuterie); $("valeur").textContent = e.reps; $("unite").textContent = "répétitions";
+    $("prog").style.strokeDashoffset = 0; $("b1").textContent = "✅ Fait"; $("b2").textContent = "Passer";
+  }
+}
+function majChrono() { $("valeur").textContent = restant; $("prog").style.strokeDashoffset = R * (1 - restant / total); }
+function tic() {
+  if (enPause) return;
+  restant--; if (restant <= 3 && restant > 0) bip(660, 120);
+  majChrono(); if (restant <= 0) { clearInterval(minuterie); bip(990, 350); vibre(); suivante(); }
+}
+function suivante() { i++; if (i >= etapes.length) return fin(); afficher(); }
+function fin() {
+  clearInterval(minuterie); $("barre").style.width = "100%";
+  const minutes = Math.round((Date.now() - debut) / 60000);
+  $("etiquette").textContent = "Terminé"; $("titre").textContent = "Séance terminée 💪";
+  $("consigne").textContent = minutes + " min · niveau " + niveau + (passes ? " · " + passes + " étape(s) passée(s)" : "") + ". Bravo, c'est enregistré.";
+  $("valeur").textContent = "✅"; $("unite").textContent = ""; $("suivant").textContent = ""; $("tour").textContent = ""; $("compteur").textContent = "";
+  $("b2").hidden = true; $("b1").textContent = "Fermer";
+  bip(990, 200); setTimeout(() => bip(1320, 300), 220); vibre();
+  const res = JSON.stringify({ type:"seance", niveau, minutes, passes, etapes:etapes.length });
+  $("b1").onclick = () => { if (tg && tg.sendData) tg.sendData(res); else window.close(); };
+}
+$("b1").onclick = () => {
+  if (i < 0) { debut = Date.now(); bip(880, 1); return suivante(); }
+  const e = etapes[i];
+  if (e.duree) { passes++; clearInterval(minuterie); }
+  else vibre("success");
+  suivante();
+};
+$("b2").onclick = () => {
+  const e = etapes[i];
+  if (e.duree) { enPause = !enPause; $("b2").textContent = enPause ? "Reprendre" : "Pause"; }
+  else { passes++; suivante(); }
+};
+</script>
+</body>
+</html>
