@@ -13,17 +13,19 @@
   header { display:flex; justify-content:space-between; align-items:center; color:var(--gris); font-size:14px; }
   .barre { height:6px; background:var(--carte); border-radius:3px; margin:10px 0 18px; overflow:hidden; }
   .barre div { height:100%; width:0; background:var(--accent); transition:width .4s; }
-  main { flex:1; display:flex; flex-direction:column; align-items:center; text-align:center; gap:14px; }
+  main { flex:1; display:flex; flex-direction:column; align-items:center; text-align:center; gap:10px; }
   .etiquette { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--gris); }
   h1 { font-size:28px; line-height:1.2; }
   .consigne { color:var(--gris); font-size:16px; line-height:1.45; max-width:340px; }
-  .anneau { position:relative; width:230px; height:230px; margin:6px 0; }
+  .anim { width:200px; height:140px; }
+  .anim line, .anim polyline { stroke-linecap:round; stroke-linejoin:round; }
+  .anneau { position:relative; width:170px; height:170px; margin:2px 0; }
   .anneau svg { transform:rotate(-90deg); }
   .anneau circle { fill:none; stroke-width:14; }
   .anneau .fond { stroke:var(--carte); }
   .anneau .prog { stroke:var(--accent); stroke-linecap:round; transition:stroke-dashoffset .25s linear, stroke .3s; }
   .valeur { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
-  .valeur b { font-size:64px; font-variant-numeric:tabular-nums; }
+  .valeur b { font-size:52px; font-variant-numeric:tabular-nums; }
   .valeur span { color:var(--gris); font-size:15px; }
   .suivant { color:var(--gris); font-size:14px; }
   .boutons { display:flex; gap:12px; width:100%; max-width:380px; margin-top:auto; }
@@ -39,9 +41,10 @@
 <main id="ecran">
   <div class="etiquette" id="etiquette">Prêt ?</div>
   <h1 id="titre">Séance du soir · 10 min</h1>
+  <svg class="anim" id="anim" viewBox="0 0 200 140" aria-hidden="true"></svg>
   <p class="consigne" id="consigne">Échauffement, 2 tours de 5 exercices, puis étirements. Le chrono enchaîne tout seul.</p>
   <div class="anneau" id="anneau">
-    <svg width="230" height="230"><circle class="fond" cx="115" cy="115" r="100"/><circle class="prog" id="prog" cx="115" cy="115" r="100"/></svg>
+    <svg width="170" height="170"><circle class="fond" cx="85" cy="85" r="74"/><circle class="prog" id="prog" cx="85" cy="85" r="74"/></svg>
     <div class="valeur"><b id="valeur">💪</b><span id="unite"></span></div>
   </div>
   <p class="suivant" id="suivant"></p>
@@ -57,22 +60,61 @@ const niveau = Math.max(0, parseInt(new URLSearchParams(location.search).get("ni
 const rep = n => n + 2 * niveau, sec = n => n + 5 * niveau;
 const REPOS = 30;
 const CIRCUIT = [
-  { nom:"Chaise : s'asseoir et se relever", consigne:"Sans les mains, dos droit. Descends lentement, remonte en poussant sur les talons.", reps:rep(10) },
-  { nom:"Pompes contre le mur", consigne:"Mains à hauteur d'épaules, corps bien droit. Le nez vient près du mur.", reps:rep(10) },
-  { nom:"Pont fessier", consigne:"Sur le dos, pieds au sol. Monte le bassin, serre les fessiers 1 s, redescends.", reps:rep(12) },
-  { nom:"Gainage sur les genoux", consigne:"Avant-bras au sol, dos plat, ventre serré. Respire normalement.", duree:sec(20) },
-  { nom:"Montées de genoux lentes", consigne:"Sur place, genou à hauteur de hanche, sans sauter. Bras qui accompagnent.", duree:sec(30) },
+  { nom:"Chaise : s'asseoir et se relever", consigne:"Sans les mains, dos droit. Descends lentement, remonte en poussant sur les talons.", reps:rep(10), anim:"chaise" },
+  { nom:"Pompes contre le mur", consigne:"Mains à hauteur d'épaules, corps bien droit. Le nez vient près du mur.", reps:rep(10), anim:"mur" },
+  { nom:"Pont fessier", consigne:"Sur le dos, pieds au sol. Monte le bassin, serre les fessiers 1 s, redescends.", reps:rep(12), anim:"pont" },
+  { nom:"Gainage sur les genoux", consigne:"Avant-bras au sol, dos plat, ventre serré. Respire normalement.", duree:sec(20), anim:"gainage" },
+  { nom:"Montées de genoux lentes", consigne:"Sur place, genou à hauteur de hanche, sans sauter. Bras qui accompagnent.", duree:sec(30), anim:"genoux" },
 ];
-const etapes = [{ nom:"Échauffement", consigne:"Marche sur place et grands cercles de bras.", duree:60, type:"echauffement" }];
+const etapes = [{ nom:"Échauffement", consigne:"Marche sur place et grands cercles de bras.", duree:60, type:"echauffement", anim:"echauffement" }];
 for (let t = 1; t <= 2; t++) CIRCUIT.forEach((e, i) => {
   etapes.push({ ...e, tour:t });
   const dernier = t === 2 && i === CIRCUIT.length - 1;
-  if (!dernier) etapes.push({ nom:"Repos", consigne:"Respire. Prochain : " + (i < CIRCUIT.length - 1 ? CIRCUIT[i + 1].nom : CIRCUIT[0].nom + " (tour 2)"), duree:REPOS, type:"repos", tour:t });
+  if (!dernier) etapes.push({ nom:"Repos", consigne:"Respire. Prochain : " + (i < CIRCUIT.length - 1 ? CIRCUIT[i + 1].nom : CIRCUIT[0].nom + " (tour 2)"), duree:REPOS, type:"repos", tour:t, anim:(i < CIRCUIT.length - 1 ? CIRCUIT[i + 1] : CIRCUIT[0]).anim });
 });
-etapes.push({ nom:"Étirements", consigne:"Cuisses, mollets, épaules. Doucement, sans à-coups.", duree:60, type:"etirement" });
+etapes.push({ nom:"Étirements", consigne:"Cuisses, mollets, épaules. Doucement, sans à-coups.", duree:60, type:"etirement", anim:"etirement" });
+
+// Animations : bonhomme vu de profil, 2 positions (A et B) entre lesquelles il va et vient.
+// Articulations : tete, cou, hanche, genou/pied (1 = devant, 2 = derrière), coude/main (1 = devant, 2 = derrière).
+const D = o => ({ k2:o.k1, f2:o.f1, e2:o.e1, h2:o.h1, ...o });
+const ANIMS = {
+  echauffement: { ms:1600, A:D({ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[118,96], f1:[112,116], k2:[100,108], f2:[100,130], e1:[112,32], h1:[120,16], e2:[88,32], h2:[80,16] }),
+                           B:D({ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[100,108], f1:[100,130], k2:[118,96], f2:[112,116], e1:[104,66], h1:[106,84], e2:[96,66], h2:[94,84] }) },
+  chaise: { ms:3200, decor:"chaise", A:D({ tete:[94,34], cou:[94,47], hanche:[92,86], k1:[93,108], f1:[94,130], e1:[106,58], h1:[122,60] }),
+                                    B:D({ tete:[96,58], cou:[90,70], hanche:[78,108], k1:[100,108], f1:[100,130], e1:[104,76], h1:[120,78] }) },
+  mur: { ms:2400, decor:"mur", A:D({ tete:[119,42], cou:[114,54], hanche:[100,90], k1:[92,110], f1:[84,130], e1:[132,57], h1:[150,58] }),
+                              B:D({ tete:[136,51], cou:[129,62], hanche:[108,94], k1:[96,112], f1:[84,130], e1:[136,76], h1:[150,58] }) },
+  pont: { ms:3000, A:D({ tete:[34,124], cou:[46,126], hanche:[86,126], k1:[104,104], f1:[118,130], e1:[64,130], h1:[82,130] }),
+                   B:D({ tete:[34,124], cou:[46,126], hanche:[84,102], k1:[108,96], f1:[118,130], e1:[64,130], h1:[82,130] }) },
+  gainage: { ms:4000, A:D({ tete:[36,100], cou:[48,104], hanche:[88,112], k1:[110,128], f1:[132,116], e1:[50,128], h1:[70,128] }),
+                      B:D({ tete:[36,99], cou:[48,103], hanche:[88,109], k1:[110,128], f1:[132,116], e1:[50,128], h1:[70,128] }) },
+  genoux: { ms:1300, A:{ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[121,84], f1:[118,106], k2:[100,108], f2:[100,130], e1:[92,64], h1:[88,82], e2:[110,62], h2:[122,54] },
+                     B:{ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[100,108], f1:[100,130], k2:[121,84], f2:[118,106], e1:[110,62], h1:[122,54], e2:[92,64], h2:[88,82] } },
+  etirement: { ms:5000, A:D({ tete:[100,34], cou:[100,47], hanche:[100,86], k1:[100,108], f1:[100,130], e1:[106,29], h1:[110,11] }),
+                        B:D({ tete:[126,96], cou:[116,88], hanche:[94,86], k1:[98,108], f1:[100,130], e1:[114,108], h1:[108,126] }) },
+};
+const DECORS = {
+  chaise: '<polyline points="60,76 60,111 90,111" fill="none" stroke="#6b7580" stroke-width="5"/><line x1="63" y1="111" x2="63" y2="130" stroke="#6b7580" stroke-width="5"/><line x1="87" y1="111" x2="87" y2="130" stroke="#6b7580" stroke-width="5"/>',
+  mur: '<line x1="155" y1="14" x2="155" y2="131" stroke="#6b7580" stroke-width="6"/>',
+};
+let animCourante = null;
+function dessiner(t) {
+  const a = ANIMS[animCourante], svg = document.getElementById("anim");
+  if (!a) { svg.style.display = "none"; return; }
+  svg.style.display = "";
+  const x = (1 - Math.cos(2 * Math.PI * ((t % a.ms) / a.ms))) / 2;   // va-et-vient doux de A vers B
+  const p = {}; for (const k in a.A) p[k] = [a.A[k][0] + (a.B[k][0] - a.A[k][0]) * x, a.A[k][1] + (a.B[k][1] - a.A[k][1]) * x];
+  const L = (u, v, op) => `<line x1="${p[u][0]}" y1="${p[u][1]}" x2="${p[v][0]}" y2="${p[v][1]}" stroke="var(--texte)" stroke-width="7" opacity="${op}"/>`;
+  svg.innerHTML = '<line x1="15" y1="134" x2="185" y2="134" stroke="#39414b" stroke-width="3"/>' + (DECORS[a.decor] || "")
+    + L("hanche","k2",.4) + L("k2","f2",.4) + L("cou","e2",.4) + L("e2","h2",.4)
+    + L("cou","hanche",1) + L("hanche","k1",1) + L("k1","f1",1) + L("cou","e1",1) + L("e1","h1",1)
+    + `<circle cx="${p.tete[0]}" cy="${p.tete[1]}" r="9" fill="var(--accent)"/>`;
+}
+(function boucle(t) { dessiner(t); requestAnimationFrame(boucle); })(0);
+animCourante = "echauffement";
 
 const $ = id => document.getElementById(id);
-const R = 2 * Math.PI * 100; $("prog").style.strokeDasharray = R; $("prog").style.strokeDashoffset = 0;
+const R = 2 * Math.PI * 74; $("prog").style.strokeDasharray = R; $("prog").style.strokeDashoffset = 0;
 let i = -1, restant = 0, total = 0, minuterie = null, enPause = false, debut = null, passes = 0;
 
 let audio;
@@ -93,7 +135,7 @@ function afficher() {
   $("tour").textContent = e.tour ? "Tour " + e.tour + " / 2" : "";
   $("compteur").textContent = (i + 1) + " / " + etapes.length;
   $("etiquette").textContent = e.type === "repos" ? "Repos" : e.type === "echauffement" ? "Échauffement" : e.type === "etirement" ? "Retour au calme" : "Exercice";
-  $("titre").textContent = e.nom; $("consigne").textContent = e.consigne;
+  $("titre").textContent = e.nom; $("consigne").textContent = e.consigne; animCourante = e.anim;
   const suiv = etapes[i + 1]; $("suivant").textContent = suiv ? "Ensuite : " + suiv.nom : "Dernière étape";
   $("anneau").classList.toggle("repos", e.type === "repos");
   $("b2").hidden = false;
@@ -115,7 +157,7 @@ function suivante() { i++; if (i >= etapes.length) return fin(); afficher(); }
 function fin() {
   clearInterval(minuterie); $("barre").style.width = "100%";
   const minutes = Math.round((Date.now() - debut) / 60000);
-  $("etiquette").textContent = "Terminé"; $("titre").textContent = "Séance terminée 💪";
+  animCourante = null; $("etiquette").textContent = "Terminé"; $("titre").textContent = "Séance terminée 💪";
   $("consigne").textContent = minutes + " min · niveau " + niveau + (passes ? " · " + passes + " étape(s) passée(s)" : "") + ". Bravo, c'est enregistré.";
   $("valeur").textContent = "✅"; $("unite").textContent = ""; $("suivant").textContent = ""; $("tour").textContent = ""; $("compteur").textContent = "";
   $("b2").hidden = true; $("b1").textContent = "Fermer";
