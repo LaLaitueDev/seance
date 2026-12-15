@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Repas</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --fond:#14171c; --carte:#1f242b; --texte:#f2f4f6; --gris:#9aa3ad; --accent:#7ed957; --bleu:#4da3ff; --orange:#f5a524; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--texte); padding:18px 16px 28px; }
+  h1 { font-size:24px; margin-bottom:4px; }
+  .sous { color:var(--gris); font-size:14px; margin-bottom:16px; }
+  section { background:var(--carte); border-radius:16px; padding:16px; margin-bottom:14px; }
+  h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--gris); margin-bottom:10px; font-weight:600; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .chip { border:1px solid #39414b; background:transparent; color:var(--texte); border-radius:999px; padding:8px 12px; font-size:14px; }
+  .chip.on { background:var(--accent); color:#14171c; border-color:var(--accent); font-weight:600; }
+  textarea, input { width:100%; background:var(--fond); color:var(--texte); border:1px solid #39414b; border-radius:12px; padding:12px; font-size:16px; font-family:inherit; }
+  textarea { min-height:76px; resize:none; }
+  .ligne { display:flex; gap:10px; }
+  .ligne input { flex:1; }
+  button.go { border:0; border-radius:12px; padding:13px 16px; font-size:16px; font-weight:600; background:var(--accent); color:#14171c; }
+  button.plein { width:100%; margin-top:10px; }
+  .astuce { color:var(--gris); font-size:13px; margin-top:8px; line-height:1.4; }
+  .chiffres { display:flex; gap:10px; margin-bottom:12px; }
+  .chiffre { flex:1; background:var(--fond); border-radius:12px; padding:10px; text-align:center; }
+  .chiffre b { display:block; font-size:18px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chiffre span { color:var(--gris); font-size:12px; }
+  svg text { fill:var(--gris); font-size:10px; font-family:inherit; }
+  .barres { display:flex; gap:6px; align-items:flex-end; height:70px; }
+  .barres div { flex:1; text-align:center; color:var(--gris); font-size:11px; }
+  .barres i { display:block; background:var(--orange); border-radius:6px 6px 2px 2px; margin-bottom:4px; min-height:3px; }
+  .changement { line-height:1.45; }
+</style>
+</head>
+<body>
+<h1>🍽️ Repas & poids</h1>
+<p class="sous">Objectif : 83 kg le 15 mars 2027, puis 78 kg fin 2027.</p>
+
+<section>
+  <h2>Ajouter un repas</h2>
+  <div class="chips" id="moments"></div>
+  <textarea id="texte" placeholder="Ex. : pâtes carbonara, une part de pain, un yaourt"></textarea>
+  <button class="go plein" id="envoyerRepas">Enregistrer le repas</button>
+  <p class="astuce">📸 Pour une photo : envoie-la directement à Musclor dans le chat (avec une légende si tu veux). Pas besoin de peser quoi que ce soit.</p>
+</section>
+
+<section>
+  <h2>Mesures</h2>
+  <div class="ligne">
+    <input id="poids" type="number" inputmode="decimal" step="0.1" placeholder="Poids (kg)">
+    <button class="go" id="envoyerPoids">OK</button>
+  </div>
+  <div class="ligne" style="margin-top:10px">
+    <input id="taille" type="number" inputmode="decimal" step="0.5" placeholder="Tour de taille (cm)">
+    <button class="go" id="envoyerTaille">OK</button>
+  </div>
+  <p class="astuce">Poids le samedi matin, au réveil, avant de manger. Tour de taille au niveau du nombril, 1 fois par mois.</p>
+</section>
+
+<section>
+  <h2>Ta courbe</h2>
+  <div class="chiffres">
+    <div class="chiffre"><b id="cPoids">–</b><span>poids actuel</span></div>
+    <div class="chiffre"><b id="cEcart">–</b><span>depuis le départ</span></div>
+    <div class="chiffre"><b id="cTaille">–</b><span>tour de taille</span></div>
+  </div>
+  <svg id="courbe" viewBox="0 0 320 150" width="100%"></svg>
+</section>
+
+<section>
+  <h2>Repas notés cette semaine</h2>
+  <div class="barres" id="barres"></div>
+</section>
+
+<section>
+  <h2>Changement en cours</h2>
+  <p class="changement" id="changement">Pas encore : on observe d'abord une semaine, puis on choisit ensemble ton premier changement au bilan du samedi.</p>
+</section>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const q = new URLSearchParams(location.search);
+const $ = id => document.getElementById(id);
+const envoyer = obj => { const s = JSON.stringify(obj); if (tg && tg.sendData) tg.sendData(s); else alert(s); };
+const vibre = () => { try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {} };
+
+// Moments du repas : préselection selon l'heure
+const MOMENTS = ["Petit-déj", "Déjeuner", "Goûter", "Dîner", "En-cas"];
+const h = new Date().getHours();
+let moment = h < 10 ? "Petit-déj" : h < 15 ? "Déjeuner" : h < 18 ? "Goûter" : h < 23 ? "Dîner" : "En-cas";
+MOMENTS.forEach(m => {
+  const b = document.createElement("button"); b.className = "chip" + (m === moment ? " on" : ""); b.textContent = m;
+  b.onclick = () => { moment = m; document.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); };
+  $("moments").appendChild(b);
+});
+$("envoyerRepas").onclick = () => {
+  const t = $("texte").value.trim(); if (!t) { $("texte").focus(); return; }
+  vibre(); envoyer({ type:"repas", moment, texte:t.slice(0, 500) });
+};
+const nombre = id => parseFloat(($(id).value || "").replace(",", "."));
+$("envoyerPoids").onclick = () => { const v = nombre("poids"); if (v > 30 && v < 250) { vibre(); envoyer({ type:"poids", valeur:v }); } };
+$("envoyerTaille").onclick = () => { const v = nombre("taille"); if (v > 40 && v < 200) { vibre(); envoyer({ type:"taille", valeur:v }); } };
+
+// Données passées par Musclor dans l'adresse : p = AAMMJJ:poids,… ; t = tour de taille ; r = repas par jour (lun→dim) ; c = changement
+const fr = n => n.toFixed(1).replace(".", ",");
+const pts = (q.get("p") || "").split(",").filter(Boolean).map(x => { const [d, v] = x.split(":"); return { d, v:parseFloat(v) }; }).filter(x => /^\d{6}$/.test(x.d) && !isNaN(x.v));
+if (pts.length) {
+  const dern = pts[pts.length - 1].v, ecart = dern - pts[0].v;
+  $("cPoids").textContent = fr(dern) + " kg";
+  $("cEcart").textContent = (ecart > 0 ? "+" : "") + fr(ecart) + " kg";
+}
+if (q.get("t")) $("cTaille").textContent = q.get("t").replace(".", ",") + " cm";
+if (q.get("c")) $("changement").textContent = q.get("c");
+
+(function courbe() {
+  const svg = $("courbe"), W = 320, H = 150, g = 28, d = 12, haut = 10, bas = 128;
+  const CIBLE = 83;
+  if (pts.length < 2) {
+    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">La courbe apparaît dès la 2e pesée.</text>`;
+    return;
+  }
+  const vs = pts.map(p => p.v).concat([CIBLE]);
+  const min = Math.floor(Math.min(...vs) - 1), max = Math.ceil(Math.max(...vs) + 1);
+  const X = i => g + (W - g - d) * i / (pts.length - 1), Y = v => haut + (bas - haut) * (max - v) / (max - min);
+  let s = `<line x1="${g}" x2="${W-d}" y1="${Y(CIBLE)}" y2="${Y(CIBLE)}" stroke="#7ed957" stroke-dasharray="4 4" opacity=".6"/>`
+        + `<text x="${W-d}" y="${Y(CIBLE)-4}" text-anchor="end">objectif ${CIBLE} kg</text>`
+        + `<text x="2" y="${Y(max)+4}">${max}</text><text x="2" y="${Y(min)+4}">${min}</text>`;
+  s += `<polyline fill="none" stroke="#4da3ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p,i)=>X(i)+","+Y(p.v)).join(" ")}"/>`;
+  pts.forEach((p, i) => { s += `<circle cx="${X(i)}" cy="${Y(p.v)}" r="3.5" fill="#4da3ff"/>`; });
+  const lab = x => x.d.slice(4, 6) + "/" + x.d.slice(2, 4);
+  s += `<text x="${X(0)}" y="${H-4}" text-anchor="start">${lab(pts[0])}</text><text x="${X(pts.length-1)}" y="${H-4}" text-anchor="end">${lab(pts[pts.length-1])}</text>`;
+  svg.innerHTML = s;
+})();
+
+(function barres() {
+  const r = (q.get("r") || "0,0,0,0,0,0,0").split(",").map(Number), m = Math.max(4, ...r);
+  ["L","M","M","J","V","S","D"].forEach((j, k) => {
+    const n = r[k] || 0, el = document.createElement("div");
+    el.innerHTML = `<i style="height:${Math.round(50 * n / m)}px"></i>${j}<br>${n}`;
+    $("barres").appendChild(el);
+  });
+})();
+</script>
+</body>
+</html>
