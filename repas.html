@@ -2,144 +2,242 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Repas</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Repas et poids</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  :root { --fond:#14171c; --carte:#1f242b; --texte:#f2f4f6; --gris:#9aa3ad; --accent:#7ed957; --bleu:#4da3ff; --orange:#f5a524; }
+  @font-face { font-family:"Manrope"; font-style:normal; font-weight:400 800; font-display:swap;
+    src:url("assets/fonts/manrope-latin.woff2") format("woff2");
+    unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family:"Manrope"; font-style:normal; font-weight:400 800; font-display:swap;
+    src:url("assets/fonts/manrope-latin-ext.woff2") format("woff2");
+    unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+  :root {
+    --fond:#F3F4F2; --surface:#FFFFFF; --trait:#E2E5E1; --encre:#15181A; --doux:#5A625E;
+    --vert:#1E6B47; --vert-clair:#E4F0E9; --r:14px;
+  }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
-  body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--fond); color:var(--texte); padding:18px 16px 28px; }
-  h1 { font-size:24px; margin-bottom:4px; }
-  .sous { color:var(--gris); font-size:14px; margin-bottom:16px; }
-  section { background:var(--carte); border-radius:16px; padding:16px; margin-bottom:14px; }
-  h2 { font-size:13px; letter-spacing:.08em; text-transform:uppercase; color:var(--gris); margin-bottom:10px; font-weight:600; }
-  .chips { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
-  .chip { border:1px solid #39414b; background:transparent; color:var(--texte); border-radius:999px; padding:8px 12px; font-size:14px; }
-  .chip.on { background:var(--accent); color:#14171c; border-color:var(--accent); font-weight:600; }
-  textarea, input { width:100%; background:var(--fond); color:var(--texte); border:1px solid #39414b; border-radius:12px; padding:12px; font-size:16px; font-family:inherit; }
-  textarea { min-height:76px; resize:none; }
-  .ligne { display:flex; gap:10px; }
-  .ligne input { flex:1; }
-  button.go { border:0; border-radius:12px; padding:13px 16px; font-size:16px; font-weight:600; background:var(--accent); color:#14171c; }
-  button.plein { width:100%; margin-top:10px; }
-  .astuce { color:var(--gris); font-size:13px; margin-top:8px; line-height:1.4; }
-  .chiffres { display:flex; gap:10px; margin-bottom:12px; }
-  .chiffre { flex:1; background:var(--fond); border-radius:12px; padding:10px; text-align:center; }
-  .chiffre b { display:block; font-size:18px; white-space:nowrap; font-variant-numeric:tabular-nums; }
-  .chiffre span { color:var(--gris); font-size:12px; }
-  svg text { fill:var(--gris); font-size:10px; font-family:inherit; }
-  .barres { display:flex; gap:6px; align-items:flex-end; height:70px; }
-  .barres div { flex:1; text-align:center; color:var(--gris); font-size:11px; }
-  .barres i { display:block; background:var(--orange); border-radius:6px 6px 2px 2px; margin-bottom:4px; min-height:3px; }
-  .changement { line-height:1.45; }
+  html { background:var(--fond); }
+  body { font-family:"Manrope", system-ui, sans-serif; color:var(--encre); font-size:16px; line-height:1.45;
+         padding:20px 16px calc(32px + env(safe-area-inset-bottom)); max-width:560px; margin:0 auto;
+         }
+  b, .releves, .semaine, svg.courbe text, #resteTxt { font-variant-numeric:tabular-nums; }
+  ::selection { background:var(--vert-clair); color:var(--encre); }
+
+  header { margin-bottom:22px; }
+  h1 { font-size:26px; font-weight:800; letter-spacing:-.02em; line-height:1.15; }
+  .objectif { margin-top:14px; }
+  .objectif-haut { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; color:var(--doux); }
+  .objectif-haut b { color:var(--encre); font-size:15px; font-weight:700; }
+  .jauge { height:8px; background:var(--trait); border-radius:4px; margin-top:8px; overflow:hidden; }
+  .jauge i { display:block; height:100%; width:0; background:var(--vert); border-radius:4px; transition:width .8s cubic-bezier(.16,1,.3,1); }
+
+  .bloc { background:var(--surface); border:1px solid var(--trait); border-radius:var(--r); padding:18px 16px; margin-top:14px; }
+  .bloc-titre { display:flex; align-items:center; gap:10px; font-size:17px; font-weight:700; word-spacing:.06em; margin-bottom:14px; }
+  .bloc-titre svg { width:20px; height:20px; flex:none; color:var(--vert); }
+  .bloc-titre small { margin-left:auto; font-size:13px; font-weight:500; color:var(--doux); }
+
+  .segments { display:grid; grid-template-columns:repeat(5, 1fr); background:var(--fond); border-radius:10px; padding:3px; gap:2px; margin-bottom:12px; }
+  .segments button { border:0; background:transparent; color:var(--doux); font:600 12.5px/1 "Manrope", sans-serif; padding:10px 0; letter-spacing:-.01em; white-space:nowrap; border-radius:8px; }
+  .segments button[aria-pressed="true"] { background:var(--surface); color:var(--encre); box-shadow:0 1px 3px rgba(21,24,26,.12); }
+
+  textarea, input { width:100%; background:var(--surface); color:var(--encre); border:1px solid var(--trait); border-radius:10px;
+                    padding:12px 14px; font:500 16px/1.4 "Manrope", sans-serif; caret-color:var(--vert); }
+  textarea { min-height:84px; resize:none; display:block; }
+  textarea::placeholder, input::placeholder { color:#6A716D; }
+  textarea:focus, input:focus { outline:none; border-color:var(--vert); box-shadow:0 0 0 3px var(--vert-clair); }
+  input.erreur { border-color:#B3261E; box-shadow:0 0 0 3px #F6DEDC; }
+  button:focus-visible { outline:2px solid var(--vert); outline-offset:2px; }
+
+  .principal { width:100%; margin-top:10px; border:0; border-radius:10px; padding:14px 16px; background:var(--vert); color:#fff;
+               font:700 16px/1 "Manrope", sans-serif; transition:transform .15s, opacity .15s; }
+  .principal:active { transform:scale(.98); }
+  .principal:disabled { opacity:.45; }
+  .note { display:flex; gap:8px; align-items:flex-start; color:var(--doux); font-size:13.5px; margin-top:12px; line-height:1.45; }
+  .note svg { width:16px; height:16px; flex:none; margin-top:2px; }
+
+  .mesure { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:end; }
+  .mesure + .mesure { margin-top:12px; }
+  .mesure label { display:block; font-size:13px; font-weight:600; color:var(--doux); margin-bottom:6px; }
+  .champ { position:relative; }
+  .champ span { position:absolute; right:14px; top:50%; transform:translateY(-50%); color:var(--doux); font-size:14px; pointer-events:none; }
+  .champ input { padding-right:44px; }
+  .second { border:1px solid var(--vert); background:var(--surface); color:var(--vert); border-radius:10px; padding:12px 16px; font:700 15px/1.2 "Manrope", sans-serif; }
+  .second:active { background:var(--vert-clair); }
+
+  .releves { display:grid; grid-template-columns:repeat(3, 1fr); border:1px solid var(--trait); border-radius:10px; margin-bottom:14px; }
+  .releves div { padding:10px 8px; text-align:center; }
+  .releves div + div { border-left:1px solid var(--trait); }
+  .releves b { display:block; font-size:17px; font-weight:700; white-space:nowrap; }
+  .releves span { font-size:12px; color:var(--doux); }
+  svg.courbe text { fill:var(--doux); font:500 10px "Manrope", sans-serif; }
+
+  .semaine { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; align-items:end; height:96px; }
+  .jour { display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; gap:5px; font-size:12px; color:var(--doux); }
+  .jour i { width:100%; max-width:30px; background:var(--vert); border-radius:5px 5px 2px 2px; min-height:3px; }
+  .jour i.vide { background:var(--trait); }
+  .jour b { color:var(--encre); font-weight:700; font-size:13px; }
+  .jour.auj span { color:var(--encre); font-weight:700; }
+
+  .changement { font-size:15px; line-height:1.5; }
+  .envoye { position:fixed; left:50%; bottom:calc(20px + env(safe-area-inset-bottom)); transform:translate(-50%, 20px); opacity:0;
+            background:var(--encre); color:#fff; padding:10px 16px; border-radius:999px; font-size:14px; font-weight:600;
+            transition:opacity .25s, transform .35s cubic-bezier(.16,1,.3,1); pointer-events:none; }
+  .envoye.on { opacity:1; transform:translate(-50%, 0); }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
 </style>
 </head>
 <body>
-<h1>🍽️ Repas & poids</h1>
-<p class="sous">Objectif : 83 kg le 15 mars 2027, puis 78 kg fin 2027.</p>
-
-<section>
-  <h2>Ajouter un repas</h2>
-  <div class="chips" id="moments"></div>
-  <textarea id="texte" placeholder="Ex. : pâtes carbonara, une part de pain, un yaourt"></textarea>
-  <button class="go plein" id="envoyerRepas">Enregistrer le repas</button>
-  <p class="astuce">📸 Pour une photo : envoie-la directement à Musclor dans le chat (avec une légende si tu veux). Pas besoin de peser quoi que ce soit.</p>
-</section>
-
-<section>
-  <h2>Mesures</h2>
-  <div class="ligne">
-    <input id="poids" type="number" inputmode="decimal" step="0.1" placeholder="Poids (kg)">
-    <button class="go" id="envoyerPoids">OK</button>
+<header>
+  <h1>Repas et poids</h1>
+  <div class="objectif">
+    <div class="objectif-haut"><span>Objectif 83 kg le 15 mars</span><b id="resteTxt">Première pesée samedi</b></div>
+    <div class="jauge" aria-hidden="true"><i id="jauge"></i></div>
   </div>
-  <div class="ligne" style="margin-top:10px">
-    <input id="taille" type="number" inputmode="decimal" step="0.5" placeholder="Tour de taille (cm)">
-    <button class="go" id="envoyerTaille">OK</button>
+</header>
+
+<section class="bloc" aria-labelledby="t-repas">
+  <h2 class="bloc-titre" id="t-repas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3v8a3 3 0 0 0 6 0V3M7 3v18M17 21V3c-2 1.5-3 4-3 7v4h3"/></svg>
+    Noter un repas
+  </h2>
+  <div class="segments" id="moments" role="group" aria-label="Moment du repas"></div>
+  <textarea id="texte" maxlength="500" placeholder="Ex. : pâtes carbonara, une tranche de pain, un yaourt"></textarea>
+  <button class="principal" id="envoyerRepas" disabled>Enregistrer le repas</button>
+  <p class="note">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+    Une photo ? Envoie-la directement à Musclor dans le chat, avec une légende si tu veux. Pas besoin de peser.
+  </p>
+</section>
+
+<section class="bloc" aria-labelledby="t-mesures">
+  <h2 class="bloc-titre" id="t-mesures">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8.5 10a5 5 0 0 1 7 0M12 10l1.5-2"/></svg>
+    Mesures
+  </h2>
+  <div class="mesure">
+    <div><label for="poids">Poids</label><div class="champ"><input id="poids" type="text" inputmode="decimal" placeholder="86,4"><span>kg</span></div></div>
+    <button class="second" id="envoyerPoids">Noter</button>
   </div>
-  <p class="astuce">Poids le samedi matin, au réveil, avant de manger. Tour de taille au niveau du nombril, 1 fois par mois.</p>
-</section>
-
-<section>
-  <h2>Ta courbe</h2>
-  <div class="chiffres">
-    <div class="chiffre"><b id="cPoids">–</b><span>poids actuel</span></div>
-    <div class="chiffre"><b id="cEcart">–</b><span>depuis le départ</span></div>
-    <div class="chiffre"><b id="cTaille">–</b><span>tour de taille</span></div>
+  <div class="mesure">
+    <div><label for="taille">Tour de taille</label><div class="champ"><input id="taille" type="text" inputmode="decimal" placeholder="98"><span>cm</span></div></div>
+    <button class="second" id="envoyerTaille">Noter</button>
   </div>
-  <svg id="courbe" viewBox="0 0 320 150" width="100%"></svg>
+  <p class="note">Poids le samedi matin, à jeun, avant le petit-déj. Tour de taille au niveau du nombril, une fois par mois.</p>
 </section>
 
-<section>
-  <h2>Repas notés cette semaine</h2>
-  <div class="barres" id="barres"></div>
+<section class="bloc" aria-labelledby="t-courbe">
+  <h2 class="bloc-titre" id="t-courbe">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-5 4 3 8-8M15 7h5v5"/></svg>
+    Évolution
+  </h2>
+  <div class="releves">
+    <div><b id="cPoids">–</b><span>poids</span></div>
+    <div><b id="cEcart">–</b><span>depuis le départ</span></div>
+    <div><b id="cTaille">–</b><span>tour de taille</span></div>
+  </div>
+  <svg class="courbe" id="courbe" viewBox="0 0 320 150" width="100%" role="img" aria-label="Courbe du poids"></svg>
 </section>
 
-<section>
-  <h2>Changement en cours</h2>
-  <p class="changement" id="changement">Pas encore : on observe d'abord une semaine, puis on choisit ensemble ton premier changement au bilan du samedi.</p>
+<section class="bloc" aria-labelledby="t-semaine">
+  <h2 class="bloc-titre" id="t-semaine">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+    Cette semaine <small id="total"></small>
+  </h2>
+  <div class="semaine" id="semaine"></div>
 </section>
+
+<section class="bloc" aria-labelledby="t-chgt">
+  <h2 class="bloc-titre" id="t-chgt">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/></svg>
+    Changement en cours
+  </h2>
+  <p class="changement" id="changement">Pas encore. On observe d'abord tes repas, puis on choisit ensemble ton premier changement au bilan du samedi.</p>
+</section>
+
+<div class="envoye" id="envoye" role="status" aria-live="polite"></div>
 
 <script>
-const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); }
+const tg = window.Telegram && Telegram.WebApp; if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor("#F3F4F2"); tg.setBackgroundColor("#F3F4F2"); } catch (e) {} }
 const q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
-const envoyer = obj => { const s = JSON.stringify(obj); if (tg && tg.sendData) tg.sendData(s); else alert(s); };
-const vibre = () => { try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {} };
+const SVG = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, txt) => { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; };
+const confirme = t => { const b = $("envoye"); b.textContent = t; b.classList.add("on"); setTimeout(() => b.classList.remove("on"), 1600); };
+const envoyer = (obj, msg) => { try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {} confirme(msg); const s = JSON.stringify(obj); if (tg && tg.sendData) setTimeout(() => tg.sendData(s), 350); };
 
-// Moments du repas : préselection selon l'heure
+// Moment du repas : présélection selon l'heure
 const MOMENTS = ["Petit-déj", "Déjeuner", "Goûter", "Dîner", "En-cas"];
 const h = new Date().getHours();
 let moment = h < 10 ? "Petit-déj" : h < 15 ? "Déjeuner" : h < 18 ? "Goûter" : h < 23 ? "Dîner" : "En-cas";
 MOMENTS.forEach(m => {
-  const b = document.createElement("button"); b.className = "chip" + (m === moment ? " on" : ""); b.textContent = m;
-  b.onclick = () => { moment = m; document.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === b)); };
+  const b = document.createElement("button"); b.type = "button"; b.textContent = m; b.setAttribute("aria-pressed", m === moment);
+  b.onclick = () => { moment = m; document.querySelectorAll("#moments button").forEach(c => c.setAttribute("aria-pressed", c === b)); };
   $("moments").appendChild(b);
 });
-$("envoyerRepas").onclick = () => {
-  const t = $("texte").value.trim(); if (!t) { $("texte").focus(); return; }
-  vibre(); envoyer({ type:"repas", moment, texte:t.slice(0, 500) });
-};
-const nombre = id => parseFloat(($(id).value || "").replace(",", "."));
-$("envoyerPoids").onclick = () => { const v = nombre("poids"); if (v > 30 && v < 250) { vibre(); envoyer({ type:"poids", valeur:v }); } };
-$("envoyerTaille").onclick = () => { const v = nombre("taille"); if (v > 40 && v < 200) { vibre(); envoyer({ type:"taille", valeur:v }); } };
+$("texte").addEventListener("input", () => { $("envoyerRepas").disabled = !$("texte").value.trim(); });
+$("envoyerRepas").onclick = () => { const t = $("texte").value.trim(); if (t) envoyer({ type:"repas", moment, texte:t.slice(0, 500) }, "Repas enregistré"); };
 
-// Données passées par Musclor dans l'adresse : p = AAMMJJ:poids,… ; t = tour de taille ; r = repas par jour (lun→dim) ; c = changement
+const nombre = id => parseFloat(($(id).value || "").replace(",", "."));
+const verifie = (id, min, max, type, msg) => () => {
+  const v = nombre(id);
+  if (v > min && v < max) envoyer({ type, valeur:v }, msg);
+  else { $(id).classList.add("erreur"); $(id).focus(); setTimeout(() => $(id).classList.remove("erreur"), 1500); }
+};
+$("envoyerPoids").onclick = verifie("poids", 30, 250, "poids", "Poids noté");
+$("envoyerTaille").onclick = verifie("taille", 40, 200, "taille", "Tour de taille noté");
+
+// Données de Musclor dans l'adresse : p = AAMMJJ:kg,… ; t = tour de taille ; r = repas par jour (lun→dim) ; c = changement
 const fr = n => n.toFixed(1).replace(".", ",");
-const pts = (q.get("p") || "").split(",").filter(Boolean).map(x => { const [d, v] = x.split(":"); return { d, v:parseFloat(v) }; }).filter(x => /^\d{6}$/.test(x.d) && !isNaN(x.v));
+const CIBLE = 83;
+const pts = (q.get("p") || "").split(",").filter(Boolean).map(x => { const [d, v] = x.split(":"); return { d, v:parseFloat(v) }; })
+  .filter(x => /^\d{6}$/.test(x.d) && !isNaN(x.v));
 if (pts.length) {
-  const dern = pts[pts.length - 1].v, ecart = dern - pts[0].v;
+  const dep = pts[0].v, dern = pts[pts.length - 1].v, ecart = dern - dep;
   $("cPoids").textContent = fr(dern) + " kg";
-  $("cEcart").textContent = (ecart > 0 ? "+" : "") + fr(ecart) + " kg";
+  $("cEcart").textContent = pts.length > 1 ? (ecart > 0 ? "+" : "") + fr(ecart).replace("-", "−") + " kg" : "départ";
+  const reste = dern - CIBLE;
+  $("resteTxt").textContent = reste > 0 ? "encore " + fr(reste) + " kg" : "objectif atteint";
+  const fait = dep > CIBLE ? Math.min(1, Math.max(0, (dep - dern) / (dep - CIBLE))) : 1;
+  requestAnimationFrame(() => { $("jauge").style.width = Math.max(3, Math.round(fait * 100)) + "%"; });
 }
-if (q.get("t")) $("cTaille").textContent = q.get("t").replace(".", ",") + " cm";
+const t = parseFloat(q.get("t")); if (!isNaN(t)) $("cTaille").textContent = String(t).replace(".", ",") + " cm";
 if (q.get("c")) $("changement").textContent = q.get("c");
 
 (function courbe() {
-  const svg = $("courbe"), W = 320, H = 150, g = 28, d = 12, haut = 10, bas = 128;
-  const CIBLE = 83;
+  const svg = $("courbe"), W = 320, H = 150, g = 30, d = 10, haut = 12, bas = 124;
   if (pts.length < 2) {
-    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle">La courbe apparaît dès la 2e pesée.</text>`;
+    svg.appendChild(el("text", { x:W / 2, y:H / 2, "text-anchor":"middle" }, pts.length ? "La courbe apparaît à la 2e pesée." : "La courbe apparaît après tes premières pesées."));
     return;
   }
   const vs = pts.map(p => p.v).concat([CIBLE]);
   const min = Math.floor(Math.min(...vs) - 1), max = Math.ceil(Math.max(...vs) + 1);
   const X = i => g + (W - g - d) * i / (pts.length - 1), Y = v => haut + (bas - haut) * (max - v) / (max - min);
-  let s = `<line x1="${g}" x2="${W-d}" y1="${Y(CIBLE)}" y2="${Y(CIBLE)}" stroke="#7ed957" stroke-dasharray="4 4" opacity=".6"/>`
-        + `<text x="${W-d}" y="${Y(CIBLE)-4}" text-anchor="end">objectif ${CIBLE} kg</text>`
-        + `<text x="2" y="${Y(max)+4}">${max}</text><text x="2" y="${Y(min)+4}">${min}</text>`;
-  s += `<polyline fill="none" stroke="#4da3ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${pts.map((p,i)=>X(i)+","+Y(p.v)).join(" ")}"/>`;
-  pts.forEach((p, i) => { s += `<circle cx="${X(i)}" cy="${Y(p.v)}" r="3.5" fill="#4da3ff"/>`; });
+  [max, Math.round((max + min) / 2), min].forEach(v => {
+    svg.appendChild(el("line", { x1:g, x2:W - d, y1:Y(v), y2:Y(v), stroke:"#E2E5E1" }));
+    svg.appendChild(el("text", { x:g - 6, y:Y(v) + 3.5, "text-anchor":"end" }, v));
+  });
+  svg.appendChild(el("line", { x1:g, x2:W - d, y1:Y(CIBLE), y2:Y(CIBLE), stroke:"#1E6B47", "stroke-dasharray":"4 4" }));
+  svg.appendChild(el("text", { x:W - d, y:Y(CIBLE) - 5, "text-anchor":"end", style:"fill:#1E6B47;font-weight:700" }, "objectif " + CIBLE + " kg"));
+  svg.appendChild(el("polyline", { fill:"none", stroke:"#2B4C7E", "stroke-width":2.5, "stroke-linejoin":"round", "stroke-linecap":"round",
+    points:pts.map((p, i) => X(i) + "," + Y(p.v)).join(" ") }));
+  pts.forEach((p, i) => svg.appendChild(el("circle", { cx:X(i), cy:Y(p.v), r:i === pts.length - 1 ? 4.5 : 3, fill:i === pts.length - 1 ? "#2B4C7E" : "#fff", stroke:"#2B4C7E", "stroke-width":2 })));
   const lab = x => x.d.slice(4, 6) + "/" + x.d.slice(2, 4);
-  s += `<text x="${X(0)}" y="${H-4}" text-anchor="start">${lab(pts[0])}</text><text x="${X(pts.length-1)}" y="${H-4}" text-anchor="end">${lab(pts[pts.length-1])}</text>`;
-  svg.innerHTML = s;
+  svg.appendChild(el("text", { x:X(0), y:H - 4, "text-anchor":"start" }, lab(pts[0])));
+  svg.appendChild(el("text", { x:X(pts.length - 1), y:H - 4, "text-anchor":"end" }, lab(pts[pts.length - 1])));
 })();
 
-(function barres() {
-  const r = (q.get("r") || "0,0,0,0,0,0,0").split(",").map(Number), m = Math.max(4, ...r);
-  ["L","M","M","J","V","S","D"].forEach((j, k) => {
-    const n = r[k] || 0, el = document.createElement("div");
-    el.innerHTML = `<i style="height:${Math.round(50 * n / m)}px"></i>${j}<br>${n}`;
-    $("barres").appendChild(el);
+(function semaine() {
+  const r = (q.get("r") || "0,0,0,0,0,0,0").split(",").map(x => Math.max(0, Number(x) || 0)), m = Math.max(4, ...r);
+  const auj = (new Date().getDay() + 6) % 7;
+  const tot = r.reduce((a, b) => a + b, 0); $("total").textContent = tot + (tot > 1 ? " repas notés" : " repas noté");
+  ["L", "M", "M", "J", "V", "S", "D"].forEach((j, k) => {
+    const n = r[k] || 0, col = document.createElement("div"), barre = document.createElement("i"), nb = document.createElement("b"), nom = document.createElement("span");
+    col.className = "jour" + (k === auj ? " auj" : "");
+    barre.style.height = Math.max(3, Math.round(56 * n / m)) + "px"; if (!n) barre.className = "vide";
+    nb.textContent = n; nom.textContent = j;
+    col.append(nb, barre, nom); $("semaine").appendChild(col);
   });
 })();
 </script>
